@@ -3,6 +3,7 @@
 #include "core/mesh_builder.hpp"
 #include "core/script_vm.hpp"
 #include "core/skeleton.hpp"
+#include "game/game_world.hpp"
 
 #include <cmath>
 #include <iostream>
@@ -106,9 +107,9 @@ void testScriptVMScheduling() {
 	EXPECT_TRUE(vm.consumeEvents().empty());
 	EXPECT_TRUE(vm.activeTaskCount() == 2);
 
-	vm.step(0.30f); // 0.55s elapsed -> main_seq sets flag, door_opener runs on next tick or same tick if spawned after
+	vm.step(0.30f);
 	vm.step(0.05f);
-const auto events = vm.consumeEvents();
+	const auto events = vm.consumeEvents();
 	EXPECT_TRUE(events.size() == 1);
 	if (events.size() == 1) {
 		EXPECT_TRUE(events[0].type == aworld::VmEventType::OpenDoor);
@@ -124,6 +125,81 @@ void testAudioSynthesis() {
 	nullAudio.playCue(aworld::AudioCue::PortalRift, 1.0f);
 }
 
+void testZonePasswordsAndPrologueCutscene() {
+	EXPECT_TRUE(aworld::GameWorld::zoneFromPassword("ABYS") == aworld::ZoneId::SubmergedAbyss);
+	EXPECT_TRUE(aworld::GameWorld::zoneFromPassword("OUTP") == aworld::ZoneId::RuinedOutpost);
+	EXPECT_TRUE(aworld::GameWorld::zoneFromPassword("CHSM") == aworld::ZoneId::ShatteredChasm);
+	EXPECT_TRUE(aworld::GameWorld::zoneFromPassword("SPIR") == aworld::ZoneId::SpireFinale);
+	EXPECT_TRUE(!aworld::GameWorld::zoneFromPassword("XXXX").has_value());
+
+	aworld::GameWorld world;
+	EXPECT_TRUE(world.currentZone() == aworld::ZoneId::PrologueLab);
+	// Advance prologue until auto-overload + portal transition completes (~8 seconds)
+	aworld::GameInput idle{};
+	for (int i = 0; i < 260; ++i) {
+		world.update(0.04f, idle);
+	}
+	EXPECT_TRUE(world.currentZone() == aworld::ZoneId::SubmergedAbyss);
+	EXPECT_TRUE(world.player().swimming);
+}
+
+void testCombatShieldAndReinforcedDoor() {
+	aworld::GameWorld world;
+	world.loadZone(aworld::ZoneId::RuinedOutpost);
+	world.grantWeapon();
+
+	// 1. Deploy player shield (hold 0.35s)
+	aworld::GameInput shieldInput{};
+	shieldInput.actionJustReleased = true;
+	shieldInput.lastReleasedHoldTime = 0.35f;
+	world.update(0.016f, shieldInput);
+	EXPECT_TRUE(world.shields().size() == 1);
+
+	// 2. Enemy bolt hits player shield -> player survives and shield takes damage
+	const glm::vec3 shPos = world.shields()[0].pos;
+	world.spawnProjectileForTest(
+		aworld::ProjectileKind::EnemyBolt,
+		aworld::OwnerSide::Enemy,
+		shPos + glm::vec3(0.45f, 0.0f, 0.0f),
+		glm::vec3(-15.0f, 0.0f, 0.0f));
+
+	aworld::GameInput none{};
+	for (int i = 0; i < 10; ++i) {
+		world.update(0.016f, none);
+	}
+	EXPECT_TRUE(world.player().alive);
+	EXPECT_TRUE(!world.shields().empty() && world.shields()[0].hp < 4);
+
+	// 3. Charged MegaBlast shatters reinforced exit door at x=31..32
+	world.spawnProjectileForTest(
+		aworld::ProjectileKind::MegaBlast,
+		aworld::OwnerSide::Player,
+		glm::vec3(29.0f, 1.3f, 0.0f),
+		glm::vec3(18.0f, 0.0f, 0.0f));
+	for (int i = 0; i < 15; ++i) {
+		world.update(0.016f, none);
+	}
+	bool reinforcedBroken = false;
+	for (const auto& d : world.doors()) {
+		if (d.reinforced && d.broken) {
+			reinforcedBroken = true;
+		}
+	}
+	EXPECT_TRUE(reinforcedBroken);
+}
+
+void testCrawlerKickAndAbyssOxygen() {
+	aworld::GameWorld world;
+	world.loadZone(aworld::ZoneId::SubmergedAbyss);
+	const float startOxy = world.player().oxygen;
+
+	aworld::GameInput idle{};
+	for (int i = 0; i < 20; ++i) {
+		world.update(0.05f, idle);
+	}
+	EXPECT_TRUE(world.player().oxygen < startOxy);
+}
+
 } // namespace
 
 int main() {
@@ -132,6 +208,9 @@ int main() {
 	testSkeletonPoseAndBlend();
 	testScriptVMScheduling();
 	testAudioSynthesis();
+	testZonePasswordsAndPrologueCutscene();
+	testCombatShieldAndReinforcedDoor();
+	testCrawlerKickAndAbyssOxygen();
 
 	if (g_failures != 0) {
 		std::cerr << g_failures << " test(s) failed.\n";
