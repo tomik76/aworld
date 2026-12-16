@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  linux:
+    name: Linux (Ubuntu 24.04)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Vulkan & XCB dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            cmake \
+            ninja-build \
+            build-essential \
+            libvulkan-dev \
+            glslc \
+            libxcb1-dev \
+            vulkan-validationlayers \
+            mesa-vulkan-drivers \
+            vulkan-tools \
+            xvfb
+
+      - name: Configure
+        run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build -j4
+
+      - name: Run unit tests
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Headless Vulkan smoke test (Lavapipe + validation)
+        run: |
+          LVP_ICD=$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -n 1)
+          echo "Using Lavapipe ICD: $LVP_ICD"
+          cd build
+          VK_ICD_FILENAMES="$LVP_ICD" xvfb-run -a ./aworld --validation --benchmark --benchwarmup 0 --benchmarkframes 3
+
+      - name: Package Linux artifact
+        run: tar czf aworld-linux.tar.gz -C build aworld shaders assets
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aworld-linux
+          path: aworld-linux.tar.gz
+
+  windows:
+    name: Windows (MSVC + Vulkan SDK)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Vulkan SDK
+        uses: humbletim/setup-vulkan-sdk@v1.3.0
+        with:
+          vulkan-version: 1.3.296.0
+          vulkan-components: Vulkan-Headers,Vulkan-Loader,shaderc
+
+      - name: Setup MSVC developer environment
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Configure
+        run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build -j4
+
+      - name: Run unit tests
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Package Windows artifact
+        shell: pwsh
+        run: Compress-Archive -Path build/aworld.exe, build/shaders, build/assets -DestinationPath aworld-windows.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aworld-windows
+          path: aworld-windows.zip
