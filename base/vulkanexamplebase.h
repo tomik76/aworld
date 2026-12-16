@@ -200,6 +200,11 @@ public:
 		glm::vec2 position;
 	} mouseState;
 
+	/** @brief Held-key state table indexed by platform key code */
+	std::array<bool, 512> keyDown{};
+	bool isKeyDown(uint32_t keyCode) const { return keyCode < keyDown.size() && keyDown[keyCode]; }
+	void clearKeys() { keyDown.fill(false); camera.keys = {}; }
+
 	VkClearColorValue defaultClearColor = { { 0.025f, 0.025f, 0.025f, 1.0f } };
 
 	static std::vector<const char*> args;
@@ -359,6 +364,8 @@ bool useSensorCamera = true;
 	virtual void render() = 0;
 	/** @brief (Virtual) Called after a key was pressed, can be used to do custom key handling */
 	virtual void keyPressed(uint32_t);
+	/** @brief (Virtual) Called after a key was released, can be used to do custom key handling */
+	virtual void keyReleased(uint32_t);
 	/** @brief (Virtual) Called after the mouse cursor moved and before internal events (like camera rotation) is handled */
 	virtual void mouseMoved(double x, double y, bool &handled);
 	/** @brief (Virtual) Called when the window has been resized, can be used by the sample application to recreate resources */

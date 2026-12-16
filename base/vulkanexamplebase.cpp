@@ -1279,24 +1279,31 @@ void VulkanExampleBase::handleMessages(HWND hWnd, UINT uMsg, WPARAM wParam, LPAR
 		ValidateRect(window, NULL);
 		break;
 	case WM_KEYDOWN:
-		switch (wParam)
-		{
-		case KEY_P:
-			paused = !paused;
-			break;
-		case KEY_F1:
-			ui.visible = !ui.visible;
-			break;
-		case KEY_F2:
-			if (camera.type == Camera::CameraType::lookat) {
-				camera.type = Camera::CameraType::firstperson;
-			}else {
-				camera.type = Camera::CameraType::lookat;
+	{
+		const bool wasDown = (lParam & (1LL << 30)) != 0;
+		if (wParam < keyDown.size()) {
+			keyDown[wParam] = true;
+		}
+		if (!wasDown) {
+			switch (wParam)
+			{
+			case KEY_P:
+				paused = !paused;
+				break;
+			case KEY_F1:
+				ui.visible = !ui.visible;
+				break;
+			case KEY_F2:
+				if (camera.type == Camera::CameraType::lookat) {
+					camera.type = Camera::CameraType::firstperson;
+				}else {
+					camera.type = Camera::CameraType::lookat;
+				}
+				break;
+			case KEY_ESCAPE:
+				PostQuitMessage(0);
+				break;
 			}
-			break;
-		case KEY_ESCAPE:
-			PostQuitMessage(0);
-			break;
 		}
 
 		if (camera.type == Camera::firstperson)
@@ -1318,9 +1325,15 @@ void VulkanExampleBase::handleMessages(HWND hWnd, UINT uMsg, WPARAM wParam, LPAR
 			}
 		}
 
-		keyPressed((uint32_t)wParam);
+		if (!wasDown) {
+			keyPressed((uint32_t)wParam);
+		}
 		break;
+	}
 	case WM_KEYUP:
+		if (wParam < keyDown.size()) {
+			keyDown[wParam] = false;
+		}
 		if (camera.type == Camera::firstperson)
 		{
 			switch (wParam)
@@ -1339,6 +1352,10 @@ void VulkanExampleBase::handleMessages(HWND hWnd, UINT uMsg, WPARAM wParam, LPAR
 				break;
 			}
 		}
+		keyReleased((uint32_t)wParam);
+		break;
+	case WM_KILLFOCUS:
+		clearKeys();
 		break;
 	case WM_LBUTTONDOWN:
 		mouseState.position = glm::vec2((float)LOWORD(lParam), (float)HIWORD(lParam));
@@ -2267,6 +2284,8 @@ void VulkanExampleBase::pointerAxis(wl_pointer *pointer, uint32_t time, uint32_t
 
 /*static*/void VulkanExampleBase::keyboardLeaveCb(void *data, struct wl_keyboard *keyboard, uint32_t serial, struct wl_surface *surface)
 {
+	VulkanExampleBase *self = reinterpret_cast<VulkanExampleBase *>(data);
+	self->clearKeys();
 }
 
 /*static*/void VulkanExampleBase::keyboardKeyCb(void *data, struct wl_keyboard *keyboard, uint32_t serial, uint32_t time, uint32_t key, uint32_t state)
@@ -2277,6 +2296,9 @@ void VulkanExampleBase::pointerAxis(wl_pointer *pointer, uint32_t time, uint32_t
 
 void VulkanExampleBase::keyboardKey(struct wl_keyboard *keyboard, uint32_t serial, uint32_t time, uint32_t key, uint32_t state)
 {
+	if (key < keyDown.size()) {
+		keyDown[key] = !!state;
+	}
 	switch (key)
 	{
 	case KEY_W:
@@ -2307,6 +2329,8 @@ void VulkanExampleBase::keyboardKey(struct wl_keyboard *keyboard, uint32_t seria
 
 	if (state)
 		keyPressed(key);
+	else
+		keyReleased(key);
 }
 
 /*static*/void VulkanExampleBase::keyboardModifiersCb(void *data, struct wl_keyboard *keyboard, uint32_t serial, uint32_t mods_depressed, uint32_t mods_latched, uint32_t mods_locked, uint32_t group)
@@ -2506,6 +2530,7 @@ xcb_window_t VulkanExampleBase::setupWindow()
 	value_list[1] =
 		XCB_EVENT_MASK_KEY_RELEASE |
 		XCB_EVENT_MASK_KEY_PRESS |
+		XCB_EVENT_MASK_FOCUS_CHANGE |
 		XCB_EVENT_MASK_EXPOSURE |
 		XCB_EVENT_MASK_STRUCTURE_NOTIFY |
 		XCB_EVENT_MASK_POINTER_MOTION |
@@ -2639,6 +2664,10 @@ void VulkanExampleBase::handleEvent(const xcb_generic_event_t *event)
 	case XCB_KEY_PRESS:
 	{
 		const xcb_key_release_event_t *keyEvent = (const xcb_key_release_event_t *)event;
+		const bool wasDown = keyEvent->detail < keyDown.size() ? keyDown[keyEvent->detail] : false;
+		if (keyEvent->detail < keyDown.size()) {
+			keyDown[keyEvent->detail] = true;
+		}
 		switch (keyEvent->detail)
 		{
 			case KEY_W:
@@ -2654,17 +2683,26 @@ void VulkanExampleBase::handleEvent(const xcb_generic_event_t *event)
 				camera.keys.right = true;
 				break;
 			case KEY_P:
-				paused = !paused;
+				if (!wasDown) paused = !paused;
 				break;
 			case KEY_F1:
-				ui.visible = !ui.visible;
+				if (!wasDown) ui.visible = !ui.visible;
 				break;
+			case KEY_ESCAPE:
+				quit = true;
+				break;
+		}
+		if (!wasDown) {
+			keyPressed(keyEvent->detail);
 		}
 	}
 	break;
 	case XCB_KEY_RELEASE:
 	{
 		const xcb_key_release_event_t *keyEvent = (const xcb_key_release_event_t *)event;
+		if (keyEvent->detail < keyDown.size()) {
+			keyDown[keyEvent->detail] = false;
+		}
 		switch (keyEvent->detail)
 		{
 			case KEY_W:
@@ -2683,9 +2721,12 @@ void VulkanExampleBase::handleEvent(const xcb_generic_event_t *event)
 				quit = true;
 				break;
 		}
-		keyPressed(keyEvent->detail);
+		keyReleased(keyEvent->detail);
 	}
 	break;
+	case XCB_FOCUS_OUT:
+		clearKeys();
+		break;
 	case XCB_DESTROY_NOTIFY:
 		quit = true;
 		break;
@@ -2989,6 +3030,8 @@ void VulkanExampleBase::setupWindow()
 #endif
 
 void VulkanExampleBase::keyPressed(uint32_t) {}
+
+void VulkanExampleBase::keyReleased(uint32_t) {}
 
 void VulkanExampleBase::mouseMoved(double x, double y, bool & handled) {}
 

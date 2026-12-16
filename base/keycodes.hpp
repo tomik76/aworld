@@ -29,6 +29,31 @@
 #define KEY_N 0x4E
 #define KEY_O 0x4F
 #define KEY_T 0x54
+#define KEY_LEFT VK_LEFT
+#define KEY_RIGHT VK_RIGHT
+#define KEY_UP VK_UP
+#define KEY_DOWN VK_DOWN
+#define KEY_ENTER VK_RETURN
+#define KEY_SHIFT VK_SHIFT
+#define KEY_CTRL VK_CONTROL
+#define KEY_Z 0x5A
+#define KEY_X 0x58
+#define KEY_C 0x43
+#define KEY_E 0x45
+#define KEY_R 0x52
+#define KEY_J 0x4A
+#define KEY_K 0x4B
+#define KEY_Q 0x51
+#define KEY_0 0x30
+#define KEY_1 0x31
+#define KEY_2 0x32
+#define KEY_3 0x33
+#define KEY_4 0x34
+#define KEY_5 0x35
+#define KEY_6 0x36
+#define KEY_7 0x37
+#define KEY_8 0x38
+#define KEY_9 0x39
 
 #elif defined(VK_USE_PLATFORM_ANDROID_KHR)
 #define GAMEPAD_BUTTON_A 0x1000
@@ -136,6 +161,8 @@
 #define KEY_ESCAPE KEY_ESC
 #define KEY_KPADD KEY_KPPLUS
 #define KEY_KPSUB KEY_KPMINUS
+#define KEY_SHIFT KEY_LEFTSHIFT
+#define KEY_CTRL KEY_LEFTCTRL
 
 #elif defined(__linux__) || defined(__FreeBSD__)
 #define KEY_ESCAPE 0x9
@@ -157,6 +184,32 @@
 #define KEY_N 0x39
 #define KEY_O 0x20
 #define KEY_T 0x1C
+#define KEY_F5 0x47
+#define KEY_LEFT 0x71
+#define KEY_RIGHT 0x72
+#define KEY_UP 0x6F
+#define KEY_DOWN 0x74
+#define KEY_ENTER 0x24
+#define KEY_SHIFT 0x32
+#define KEY_CTRL 0x25
+#define KEY_Z 0x34
+#define KEY_X 0x35
+#define KEY_C 0x36
+#define KEY_E 0x1A
+#define KEY_R 0x1B
+#define KEY_J 0x2C
+#define KEY_K 0x2D
+#define KEY_Q 0x18
+#define KEY_1 0x0A
+#define KEY_2 0x0B
+#define KEY_3 0x0C
+#define KEY_4 0x0D
+#define KEY_5 0x0E
+#define KEY_6 0x0F
+#define KEY_7 0x10
+#define KEY_8 0x11
+#define KEY_9 0x12
+#define KEY_0 0x13
 
 #elif defined(VK_USE_PLATFORM_SCREEN_QNX)
 #include <sys/keycodes.h>
