@@ -52,12 +52,15 @@ void ScriptVM::step(float dt) {
 			continue;
 		}
 		const auto& code = progIt->second.code;
+		float remainingDt = std::max(0.0f, dt);
 
 		if (tasks_[idx].waitTimer > 0.0f) {
-			tasks_[idx].waitTimer = std::max(0.0f, tasks_[idx].waitTimer - dt);
-			if (tasks_[idx].waitTimer > 0.0f) {
+			if (tasks_[idx].waitTimer > remainingDt) {
+				tasks_[idx].waitTimer -= remainingDt;
 				continue;
 			}
+			remainingDt -= tasks_[idx].waitTimer;
+			tasks_[idx].waitTimer = 0.0f;
 		}
 
 		if (!tasks_[idx].waitingFlag.empty()) {
@@ -78,10 +81,13 @@ void ScriptVM::step(float dt) {
 				steps = kMaxStepsPerTick;
 				break;
 			case OpCode::WaitSeconds:
-				tasks_[idx].waitTimer = ins.duration;
 				++tasks_[idx].ip;
-				if (tasks_[idx].waitTimer > 0.0f) {
+				if (ins.duration > remainingDt) {
+					tasks_[idx].waitTimer = ins.duration - remainingDt;
+					remainingDt = 0.0f;
 					steps = kMaxStepsPerTick;
+				} else {
+					remainingDt -= std::max(0.0f, ins.duration);
 				}
 				break;
 			case OpCode::WaitFlag:
