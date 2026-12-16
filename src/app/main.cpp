@@ -3,10 +3,10 @@
 
 #include <array>
 
-class AWorldApp : public VulkanExampleBase
+class VulkanExample : public VulkanExampleBase
 {
 public:
-	AWorldApp() : VulkanExampleBase()
+	VulkanExample() : VulkanExampleBase()
 	{
 		title = "SHATTERED HORIZON (aworld)";
 		name = "aworld";
@@ -20,7 +20,7 @@ public:
 		camera.setPerspective(50.0f, static_cast<float>(width) / static_cast<float>(height), 0.1f, 256.0f);
 	}
 
-	~AWorldApp() override = default;
+	~VulkanExample() override = default;
 
 	void prepare() override
 	{
