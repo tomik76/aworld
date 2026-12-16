@@ -42,90 +42,88 @@ bool ScriptVM::getFlag(const std::string& name) const {
 }
 
 void ScriptVM::step(float dt) {
-	// Snapshot count so newly spawned tasks start on the next iteration cleanly or run within budget
 	for (size_t idx = 0; idx < tasks_.size(); ++idx) {
-		TaskInfo& task = tasks_[idx];
-		if (task.finished) {
+		if (tasks_[idx].finished) {
 			continue;
 		}
-		auto progIt = programs_.find(task.scriptName);
+		auto progIt = programs_.find(tasks_[idx].scriptName);
 		if (progIt == programs_.end()) {
-			task.finished = true;
+			tasks_[idx].finished = true;
 			continue;
 		}
 		const auto& code = progIt->second.code;
 
-		if (task.waitTimer > 0.0f) {
-			task.waitTimer = std::max(0.0f, task.waitTimer - dt);
-			if (task.waitTimer > 0.0f) {
+		if (tasks_[idx].waitTimer > 0.0f) {
+			tasks_[idx].waitTimer = std::max(0.0f, tasks_[idx].waitTimer - dt);
+			if (tasks_[idx].waitTimer > 0.0f) {
 				continue;
 			}
 		}
 
-		if (!task.waitingFlag.empty()) {
-			if (getFlag(task.waitingFlag) != task.waitingValue) {
+		if (!tasks_[idx].waitingFlag.empty()) {
+			if (getFlag(tasks_[idx].waitingFlag) != tasks_[idx].waitingValue) {
 				continue;
 			}
-			task.waitingFlag.clear();
+			tasks_[idx].waitingFlag.clear();
 		}
 
 		constexpr int kMaxStepsPerTick = 64;
 		int steps = 0;
-		while (!task.finished && task.ip < code.size() && steps < kMaxStepsPerTick) {
+		while (!tasks_[idx].finished && tasks_[idx].ip < code.size() && steps < kMaxStepsPerTick) {
 			++steps;
-			const Instruction& ins = code[task.ip];
+			const Instruction& ins = code[tasks_[idx].ip];
 			switch (ins.op) {
 			case OpCode::Yield:
-				++task.ip;
-				steps = kMaxStepsPerTick; // yield until next tick
+				++tasks_[idx].ip;
+				steps = kMaxStepsPerTick;
 				break;
 			case OpCode::WaitSeconds:
-				task.waitTimer = ins.duration;
-				++task.ip;
-				if (task.waitTimer > 0.0f) {
+				tasks_[idx].waitTimer = ins.duration;
+				++tasks_[idx].ip;
+				if (tasks_[idx].waitTimer > 0.0f) {
 					steps = kMaxStepsPerTick;
 				}
 				break;
 			case OpCode::WaitFlag:
 				if (getFlag(ins.name) != ins.boolArg) {
-					task.waitingFlag = ins.name;
-					task.waitingValue = ins.boolArg;
-					++task.ip;
+					tasks_[idx].waitingFlag = ins.name;
+					tasks_[idx].waitingValue = ins.boolArg;
+					++tasks_[idx].ip;
 					steps = kMaxStepsPerTick;
 				} else {
-					++task.ip;
+					++tasks_[idx].ip;
 				}
 				break;
 			case OpCode::SetFlag:
 				setFlag(ins.name, ins.boolArg);
-				++task.ip;
+				++tasks_[idx].ip;
 				break;
 			case OpCode::SpawnTask:
 				spawnTask(ins.name);
-				++task.ip;
+				++tasks_[idx].ip;
 				break;
 			case OpCode::Jump:
-				task.ip = ins.jumpTarget;
+				tasks_[idx].ip = ins.jumpTarget;
 				break;
 			case OpCode::JumpIfFlag:
 				if (getFlag(ins.name) == ins.boolArg) {
-					task.ip = ins.jumpTarget;
+					tasks_[idx].ip = ins.jumpTarget;
 				} else {
-					++task.ip;
+					++tasks_[idx].ip;
 				}
 				break;
 			case OpCode::EmitEvent:
 				eventQueue_.push_back(ins.event);
-				++task.ip;
+				++tasks_[idx].ip;
 				break;
 			case OpCode::Halt:
-				task.finished = true;
+				tasks_[idx].finished = true;
 				break;
 			}
 		}
 
-		if (task.ip >= code.size()) {
-			task.finished = true;
+		if (tasks_[idx].ip >= code.size()) {
+			tasks_[idx].finished = true;
 		}
 	}
 

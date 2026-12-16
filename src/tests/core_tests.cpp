@@ -108,10 +108,12 @@ void testScriptVMScheduling() {
 
 	vm.step(0.30f); // 0.55s elapsed -> main_seq sets flag, door_opener runs on next tick or same tick if spawned after
 	vm.step(0.05f);
-	const auto events = vm.consumeEvents();
+const auto events = vm.consumeEvents();
 	EXPECT_TRUE(events.size() == 1);
-	EXPECT_TRUE(events[0].type == aworld::VmEventType::OpenDoor);
-	EXPECT_TRUE(events[0].target == "gate_a");
+	if (events.size() == 1) {
+		EXPECT_TRUE(events[0].type == aworld::VmEventType::OpenDoor);
+		EXPECT_TRUE(events[0].target == "gate_a");
+	}
 	EXPECT_TRUE(vm.activeTaskCount() == 0);
 }
 

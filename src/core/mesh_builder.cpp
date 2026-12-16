@@ -44,8 +44,34 @@ void pushTri(MeshData& m, const Vertex3D& a, const Vertex3D& b, const Vertex3D& 
 }
 
 void pushQuad(MeshData& m, const Vertex3D& a, const Vertex3D& b, const Vertex3D& c, const Vertex3D& d) {
-	pushTri(m, a, b, c);
-	pushTri(m, a, c, d);
+	const uint32_t base = static_cast<uint32_t>(m.vertices.size());
+	glm::vec3 n = glm::cross(b.pos - a.pos, c.pos - a.pos);
+	if (glm::length(n) <= 1e-6f) {
+		n = glm::cross(c.pos - a.pos, d.pos - a.pos);
+	}
+	const float len = glm::length(n);
+	n = (len > 1e-6f) ? (n / len) : glm::vec3(0.0f, 1.0f, 0.0f);
+
+	Vertex3D va = a;
+	Vertex3D vb = b;
+	Vertex3D vc = c;
+	Vertex3D vd = d;
+	va.normal = n;
+	vb.normal = n;
+	vc.normal = n;
+	vd.normal = n;
+
+	m.vertices.push_back(va);
+	m.vertices.push_back(vb);
+	m.vertices.push_back(vc);
+	m.vertices.push_back(vd);
+
+	m.indices.push_back(base);
+	m.indices.push_back(base + 1);
+	m.indices.push_back(base + 2);
+	m.indices.push_back(base);
+	m.indices.push_back(base + 2);
+	m.indices.push_back(base + 3);
 }
 
 } // namespace
