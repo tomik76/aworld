@@ -550,7 +550,7 @@ void AWorldRenderer::createDescriptors() {
 		vks::initializers::descriptorPoolSize(VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, kMaxConcurrentFrames),
 		vks::initializers::descriptorPoolSize(VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 8),
 	};
-	VkDescriptorPoolCreateInfo poolCI = vks::initializers::descriptorPoolCreateInfo(poolSizes.data(), static_cast<uint32_t>(poolSizes.size()), 10);
+	VkDescriptorPoolCreateInfo poolCI = vks::initializers::descriptorPoolCreateInfo(static_cast<uint32_t>(poolSizes.size()), poolSizes.data(), 10);
 	VK_CHECK_RESULT(vkCreateDescriptorPool(device_, &poolCI, nullptr, &descriptorPool_));
 
 	// Allocate sets
@@ -634,9 +634,13 @@ void AWorldRenderer::createPipelines() {
 
 	// 1. Shadow pipeline
 	{
-		VkVertexInputBindingDescription binding = vks::initializers::vertexInputBindingDescription(0, sizeof(Vertex3D), VK_VERTEX_INPUT_RATE_VERTEX);
-		VkVertexInputAttributeDescription posAttr = vks::initializers::vertexInputAttributeDescription(0, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(Vertex3D, pos));
-		VkPipelineVertexInputStateCreateInfo vi = vks::initializers::pipelineVertexInputStateCreateInfo(&binding, 1, &posAttr, 1);
+		std::vector<VkVertexInputBindingDescription> bindings = {
+			vks::initializers::vertexInputBindingDescription(0, sizeof(Vertex3D), VK_VERTEX_INPUT_RATE_VERTEX)
+		};
+		std::vector<VkVertexInputAttributeDescription> attrs = {
+			vks::initializers::vertexInputAttributeDescription(0, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(Vertex3D, pos))
+		};
+		VkPipelineVertexInputStateCreateInfo vi = vks::initializers::pipelineVertexInputStateCreateInfo(bindings, attrs);
 
 		auto raster = vks::initializers::pipelineRasterizationStateCreateInfo(VK_POLYGON_MODE_FILL, VK_CULL_MODE_NONE, VK_FRONT_FACE_COUNTER_CLOCKWISE, 0);
 		raster.depthBiasEnable = VK_TRUE;
@@ -692,14 +696,16 @@ void AWorldRenderer::createPipelines() {
 
 	// 3. Scene pipelines (Opaque, Wireframe, Alpha, Additive)
 	{
-		VkVertexInputBindingDescription binding = vks::initializers::vertexInputBindingDescription(0, sizeof(Vertex3D), VK_VERTEX_INPUT_RATE_VERTEX);
-		std::array<VkVertexInputAttributeDescription, 4> attrs = {
+		std::vector<VkVertexInputBindingDescription> bindings = {
+			vks::initializers::vertexInputBindingDescription(0, sizeof(Vertex3D), VK_VERTEX_INPUT_RATE_VERTEX)
+		};
+		std::vector<VkVertexInputAttributeDescription> attrs = {
 			vks::initializers::vertexInputAttributeDescription(0, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(Vertex3D, pos)),
 			vks::initializers::vertexInputAttributeDescription(0, 1, VK_FORMAT_R32G32B32_SFLOAT, offsetof(Vertex3D, normal)),
 			vks::initializers::vertexInputAttributeDescription(0, 2, VK_FORMAT_R32G32B32_SFLOAT, offsetof(Vertex3D, color)),
 			vks::initializers::vertexInputAttributeDescription(0, 3, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(Vertex3D, material)),
 		};
-		VkPipelineVertexInputStateCreateInfo vi = vks::initializers::pipelineVertexInputStateCreateInfo(&binding, 1, attrs.data(), static_cast<uint32_t>(attrs.size()));
+		VkPipelineVertexInputStateCreateInfo vi = vks::initializers::pipelineVertexInputStateCreateInfo(bindings, attrs);
 
 		std::array<VkPipelineShaderStageCreateInfo, 2> stages = {
 			loadShader_(shaderBasePath_ + "aworld/scene.vert.spv", VK_SHADER_STAGE_VERTEX_BIT),
