@@ -39,6 +39,7 @@ target_include_directories(base PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/external/glm"
     "${CMAKE_CURRENT_SOURCE_DIR}/external/imgui"
     "${CMAKE_CURRENT_SOURCE_DIR}/external/ktx/include"
+    "${CMAKE_CURRENT_SOURCE_DIR}/external/ktx/other_include"
     "${CMAKE_CURRENT_SOURCE_DIR}/external/tinygltf"
 )
 target_compile_definitions(base PUBLIC

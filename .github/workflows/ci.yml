@@ -43,7 +43,7 @@ jobs:
           LVP_ICD=$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -n 1)
           echo "Using Lavapipe ICD: $LVP_ICD"
           cd build
-          VK_ICD_FILENAMES="$LVP_ICD" xvfb-run -a ./aworld --validation --benchmark --benchwarmup 0 --benchmarkframes 3
+          VK_ICD_FILENAMES="$LVP_ICD" VK_DRIVER_FILES="$LVP_ICD" xvfb-run -a -s "-screen 0 1280x720x24" ./aworld --validation --benchmark --benchwarmup 0 --benchmarkframes 3
 
       - name: Package Linux artifact
         run: tar czf aworld-linux.tar.gz -C build aworld shaders assets
@@ -64,17 +64,19 @@ jobs:
         uses: actions/cache@v4
         with:
           path: C:\VulkanSDK
-          key: windows-vulkan-sdk-1.3.296.0
+          key: windows-vulkan-sdk-latest-v1
 
       - name: Install Vulkan SDK
         if: steps.cache-vulkan.outputs.cache-hit != 'true'
         shell: pwsh
         run: |
-          $url = "https://sdk.lunarg.com/sdk/download/1.3.296.0/windows/VulkanSDK-1.3.296.0-Installer.exe"
-          $installer = "$env:TEMP\VulkanSDK-1.3.296.0-Installer.exe"
-          Invoke-WebRequest -Uri $url -OutFile $installer
-          Start-Process -Wait -FilePath $installer -ArgumentList "--root C:\VulkanSDK --accept-licenses --default-answer --confirm-command install"
+          $url = "https://sdk.lunarg.com/sdk/download/latest/windows/vulkan-sdk.exe"
+          $installer = "$env:TEMP\vulkan-sdk.exe"
+          curl.exe -fsSL -L $url -o $installer
+          $proc = Start-Process -Wait -PassThru -FilePath $installer -ArgumentList "--root", "C:\VulkanSDK", "--accept-licenses", "--default-answer", "--confirm-command", "install"
+          if ($proc.ExitCode -ne 0) { throw "Vulkan SDK installer exited with $($proc.ExitCode)" }
           Remove-Item $installer -Force
+          Get-ChildItem C:\VulkanSDK\Bin
 
       - name: Export Vulkan SDK environment
         shell: pwsh
